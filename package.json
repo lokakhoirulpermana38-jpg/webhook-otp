@@ -1,0 +1,13 @@
+{
+  "name": "webhook-otp-dashboard",
+  "version": "1.0.0",
+  "description": "Menerima webhook OTP real-time dan menampilkannya di dashboard",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

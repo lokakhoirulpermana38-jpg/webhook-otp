@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OTP Masuk — Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0B0B0D;
+    --panel: #17171A;
+    --panel-2: #1E1E22;
+    --line: #2A2A2E;
+    --text: #EDEDED;
+    --muted: #8A8A8F;
+    --yellow: #F5C518;
+    --yellow-dim: rgba(245,197,24,0.15);
+    --green: #4ADE80;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Space Grotesk', sans-serif;
+    min-height:100vh;
+  }
+  .wrap{
+    max-width:720px;
+    margin:0 auto;
+    padding:28px 20px 60px;
+  }
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:22px;
+  }
+  h1{
+    font-size:20px;
+    font-weight:700;
+    margin:0;
+    letter-spacing:-0.02em;
+  }
+  h1 span{color:var(--yellow);}
+  .status{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+  }
+  .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--muted);
+    position:relative;
+  }
+  .dot.live{background:var(--green);}
+  .dot.live::after{
+    content:'';
+    position:absolute;inset:-4px;
+    border-radius:50%;
+    border:1px solid var(--green);
+    animation:ping 1.8s ease-out infinite;
+  }
+  @keyframes ping{
+    0%{transform:scale(0.6);opacity:0.9;}
+    100%{transform:scale(2.2);opacity:0;}
+  }
+  .empty{
+    border:1px dashed var(--line);
+    border-radius:14px;
+    padding:48px 20px;
+    text-align:center;
+    color:var(--muted);
+    font-size:14px;
+  }
+  .empty b{color:var(--text);}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;}
+  li{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 18px;
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:6px 14px;
+    align-items:center;
+  }
+  li.fresh{
+    animation:flash 1.6s ease-out;
+  }
+  @keyframes flash{
+    0%{background:var(--yellow-dim); border-color:var(--yellow); transform:translateY(-4px); opacity:0;}
+    15%{opacity:1; transform:translateY(0);}
+    100%{background:var(--panel); border-color:var(--line);}
+  }
+  .phone{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .otp{
+    font-family:'JetBrains Mono', monospace;
+    font-size:26px;
+    font-weight:700;
+    letter-spacing:0.08em;
+    color:var(--yellow);
+    grid-row:1 / 3;
+    grid-column:2;
+    justify-self:end;
+  }
+  .msg{
+    font-size:13px;
+    color:var(--text);
+    opacity:0.85;
+    grid-column:1;
+  }
+  .time{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+    grid-column:1;
+  }
+  footer{
+    margin-top:28px;
+    text-align:center;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>OTP <span>Masuk</span></h1>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">menyambungkan…</span></div>
+    </header>
+
+    <div id="empty" class="empty">
+      Belum ada OTP masuk.<br/>
+      <b>Menunggu kiriman dari webhook…</b>
+    </div>
+
+    <ul id="list"></ul>
+
+    <footer>endpoint: /otp-masuk · stream: /events</footer>
+  </div>
+
+<script>
+  const list = document.getElementById('list');
+  const empty = document.getElementById('empty');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  function fmtTime(iso){
+    const d = new Date(iso);
+    return d.toLocaleTimeString('id-ID', { hour12:false });
+  }
+
+  function renderEvent(ev, isFresh){
+    empty.style.display = 'none';
+    const li = document.createElement('li');
+    if (isFresh) li.classList.add('fresh');
+    li.innerHTML = `
+      <div class="phone">${ev.phone}</div>
+      <div class="otp">${ev.otp}</div>
+      <div class="msg">${ev.message || ''}</div>
+      <div class="time">${fmtTime(ev.receivedAt)}</div>
+    `;
+    list.prepend(li);
+  }
+
+  // Muat riwayat saat halaman dibuka
+  fetch('/history').then(r => r.json()).then(items => {
+    if (items.length === 0) { empty.style.display = 'block'; }
+    items.forEach(ev => renderEvent(ev, false));
+  });
+
+  // Sambungkan ke stream real-time
+  const source = new EventSource('/events');
+  source.onopen = () => {
+    statusDot.classList.add('live');
+    statusText.textContent = 'live';
+  };
+  source.onerror = () => {
+    statusDot.classList.remove('live');
+    statusText.textContent = 'terputus, mencoba lagi…';
+  };
+  source.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    renderEvent(ev, true);
+  };
+</script>
+</body>
+</html>
