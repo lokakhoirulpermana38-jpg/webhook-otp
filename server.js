@@ -39,6 +39,7 @@ function verifySignature(req) {
   if (!WEBHOOK_SECRET) return true; // kalau secret belum diisi, lewati verifikasi
 
   const signature =
+    req.headers["x-banana-signature"] ||
     req.headers["x-signature"] ||
     req.headers["x-webhook-signature"] ||
     req.headers["x-hub-signature-256"];
@@ -69,9 +70,9 @@ app.post("/otp-masuk", (req, res) => {
   const event = {
     id: crypto.randomUUID(),
     receivedAt: new Date().toISOString(),
-    phone: data.phone || data.msisdn || data.to || "-",
-    otp: data.otp || data.code || data.otp_code || "-",
-    message: data.message || data.sms || data.text || "",
+    phone: data.phone_number || data.phone || data.msisdn || data.to || "-",
+    otp: data.otp_code || data.otp || data.code || "-",
+    message: data.full_sms || data.message || data.sms || data.text || "",
     raw: data,
   };
 
